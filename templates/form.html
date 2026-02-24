@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{title}}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+        <link rel="stylesheet" href="{{ url_for('static', path='css/alert.css') }}">
+
+
+</head>
+
+<body>
+    <div class="container py-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+
+                <h1 class="mb-3">Форма подання заявки</h1>
+                <p class="text-muted small">
+                    Заповніть усі обов’язкові поля. Поля з * є обов’язковими.
+                </p>
+
+                <form id="applicationForm" method="post" action="/submit_data">
+
+                    <!-- Посада -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="position-label">Посада, на яку претендуєте *</span>
+                        <input type="text" class="form-control" id="position" name="position" required>
+                    </div>
+
+                    <h2 class="mb-3 h4">Загальні відомості</h2>
+
+                    <!-- ПІБ -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="fullName-label">ПІБ *</span>
+                        <input type="text" class="form-control" id="fullName" placeholder="Кріль Максим Вікторович" name="fullName" required>
+                    </div>
+
+                    <!-- Тип документа -->
+                    <div class="mb-3">
+                        <label for="docType" class="form-label">Тип документа *</label>
+                        <select class="form-select" id="docType" name="docType" required>
+                            <option value="">Оберіть тип документа...</option>
+                            <option value="book">Паспорт-книжечка (серія + номер)</option>
+                            <option value="idcard">ID-картка (номер)</option>
+                        </select>
+                    </div>
+
+                    <div id="passportRow" class="row g-3 mb-3" style="display: none;">
+
+                        <!-- Серія -->
+                        <div class="col-md-4" id="seriesCol" style="display: none;">
+                            <label for="passportSeries" class="form-label">Серія *</label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="passportSeries"
+                                   maxlength="2"
+                                   placeholder="AA"
+                                   name="passportSeries">
+                            <div class="invalid-feedback">Серія має містити 2 літери.</div>
+                        </div>
+                    
+                        <!-- Номер -->
+                        <div class="col-md-8" id="numberCol" style="display: none;">
+                            <label for="passportNumber" class="form-label">Номер *</label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="passportNumber"
+                                   placeholder="6 цифр"
+                                   name="passportNumber">   
+                            <div class="invalid-feedback" id="passportNumberError"></div>
+                        </div>
+                    
+                    </div>
+
+
+                    <!-- РНОКПП -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="rnokpp-label">РНОКПП *</span>
+                        <input type="text" class="form-control" id="rnokpp" name="rnokpp" required maxlength="10" pattern="\d{10}" inputmode="numeric" placeholder="XXXXXXXXXX"title="Введіть рівно 10 цифр">
+                    </div>
+
+                    <!-- Дата народження -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="birthDate-label">Дата народження *</span>
+                        <input type="date" class="form-control" id="birthDate" name="birthDate" required>
+                    </div>
+
+                    <!-- Зареєстрована адреса -->
+                    <div class="input-group mb-3">
+                        <label class="input-group-text">Зареєстрована адреса *</label>
+                        <input type="text" class="form-control" id="registeredAddress" name="registeredAddress" required placeholder="м. Київ, вул. Хрещатик, буд. 10, кв. 15">
+                    </div>
+
+                    <!-- Фактична адреса -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="factAddress-label">Фактична адреса *</span>
+                        <input type="text" class="form-control" id="actualAddress" name="actualAddress" required placeholder="м. Київ, вул. Хрещатик, буд. 10, кв. 15">
+                    </div>
+
+                    <!-- Освіта -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Освіта *</label>
+                        <div id="educationContainer"></div>
+                        <button type="button" class="btn btn-outline-primary mt-2" id="addEducationBtn">
+                            + Додати освіту
+                        </button>
+                    </div>
+                 
+                    <!-- Сімейний стан -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="marital-label">Сімейний стан *</span>
+                        <select class="form-select" id="maritalStatus" name="maritalStatus" required>
+                            <option value="">Оберіть варіант...</option>
+                            <option value="Одружений/на">Одружений/на</option>
+                            <option value="Неодружений/на">Неодружений/на</option>
+                            <option value="Розлучений/на">Розлучений/на</option>
+                        </select>
+                    </div>
+
+                    <!-- Попередні місця роботи -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="work-label">Попередні місця роботи *</span>
+                        <input type="text" class="form-control" id="previousWork" name="previousWork" required>
+                    </div>
+
+                    <!-- Телефон -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="phone-label">Телефон *</span>
+                        <input type="tel" class="form-control" id="phone" name="phone" placeholder="+380..." required>
+                    </div>
+
+                    <!-- Email -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="email-label">Email *</span>
+                        <input type="email" class="form-control" id="email" name="email" placeholder="you@example.com"
+                            required>
+                    </div>
+
+                    <!-- Соцмережі -->
+                    <div class="input-group mb-3">
+                        <span class="input-group-text" id="social-label">Соціальні мережі (за наявності)</span>
+                        <input type="text" class="form-control" id="social" name="social"
+                               placeholder="Instagram: @name, Facebook: name, Telegram: @name">
+                    </div>
+
+                    <h2 class="mb-3 h4">Додаткові питання</h2>
+
+                    <!-- Довгі питання — textarea -->
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Чи маєте Ви або Ваші близькі зареєстрований ФОП? Якщо так — вкажіть дані.
+                        </label>
+                        <textarea class="form-control" id="fopInfo" name="fopInfo" rows="3" required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Чи є Ви або близькі КБВ / учасником юр. особи? Вкажіть деталі.
+                        </label>
+                        <textarea class="form-control" id="beneficiaryInfo" name="beneficiaryInfo" rows="3"
+                            required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Чи обіймали Ви посади, визначені Антикорупційним законом?
+                        </label>
+                        <textarea class="form-control" id="antiCorruption" name="antiCorruption" rows="3"
+                            required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Чи притягались Ви до відповідальності за корупційні правопорушення?
+                        </label>
+                        <textarea class="form-control" id="corruptionCases" name="corruptionCases" rows="3"
+                            required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Чи притягались Ви до кримінальної відповідальності? Якщо так — деталі.
+                        </label>
+                        <textarea class="form-control" id="criminalInfo" name="criminalInfo" rows="3"
+                            required></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            Чи можете надати контакти з попередніх місць роботи?
+                        </label>
+                        <textarea class="form-control" id="references" name="references" rows="3" required></textarea>
+                    </div>
+
+                    <!-- Кнопки -->
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Надіслати</button>
+                        <button type="reset" class="btn btn-outline-secondary">Очистити</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- FULLSCREEN SUCCESS ALERT -->
+    <div id="fullScreenAlert" class="alert-overlay d-flex justify-content-center align-items-center d-none">
+        <div class="alert-box">
+        <h2 class="mb-3">Заявку надіслано ✅</h2>
+        <p class="mb-4">Ваші дані успішно отримано. Дякуємо!</p>
+        <button id="closeAlertBtn" class="btn btn-primary">Закрити</button>
+        </div>
+    </div>
+
+        <!-- ERROR MODAL -->
+    <div class="modal fade" id="errorModal" tabindex="-1" aria-labelledby="errorModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+            <h5 class="modal-title" id="errorModalLabel">Помилка</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрити"></button>
+            </div>
+            <div class="modal-body" id="errorModalBody">
+            Сталася невідома помилка.
+            </div>
+            <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрити</button>
+            </div>
+        </div>
+        </div>
+    </div>
+  
+    
+   
+
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+        crossorigin="anonymous"></script>
+
+    <script src="{{ url_for('static', path='js/alert.js') }}"></script>
+    <script src="{{ url_for('static', path='js/textarea.js') }}"></script>
+    <script src="{{ url_for('static', path='js/type_document.js') }}"></script>
+    <script src="{{ url_for('static', path='js/phone.js') }}"></script>
+    <script src="{{ url_for('static', path='js/osvita.js') }}"></script>
+    
+
+
+</body>
+
+</html>

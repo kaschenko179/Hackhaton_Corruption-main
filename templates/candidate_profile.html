@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ title or "Профіль кандидата" }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #f5f5f5;
+        }
+        .page-wrapper {
+            max-width: 900px;
+            margin: 20px auto;
+            background: #fff;
+            padding: 30px 40px;
+            box-shadow: 0 0 10px rgba(0,0,0,.08);
+        }
+        .title-main {
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            font-size: 1.1rem;
+        }
+        .section-title {
+            font-weight: 600;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        .yellow-header {
+            background-color: #ffc000;
+            padding: 8px 10px;
+            font-weight: 600;
+            margin-top: 20px;
+        }
+        .table-risk th,
+        .table-risk td {
+            font-size: 0.9rem;
+            vertical-align: top;
+        }
+        .small-text {
+            font-size: 0.9rem;
+        }
+        @media print {
+            body {
+                background: #fff;
+            }
+            .page-wrapper {
+                margin: 0;
+                box-shadow: none;
+            }
+            .btn-print {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="page-wrapper">
+
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="flex-grow-1">
+            <div class="title-main">
+                Висновок антикорупційної перевірки кандидата<br>
+                на посаду, що вразлива до корупційних ризиків
+            </div>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary btn-print"
+                onclick="window.print()">
+            Друкувати
+        </button>
+    </div>
+
+    <!-- Дата складання -->
+    <p class="small-text mb-1">
+        <strong>Дата складання:</strong>
+        «___» __________ 20__ р.
+        <!-- за бажанням можна підставити createdAt -->
+        {# або, якщо хочеш використовувати дату: {{ c.createdAt or "" }} #}
+    </p>
+
+    <!-- I. Посада -->
+    <h5 class="section-title">I. Посада, на зайняття якої претендує кандидат:</h5>
+    <p class="small-text">
+        {{ c.position or "_______________________________________________" }}
+    </p>
+
+    <!-- II. Загальні відомості -->
+    <h5 class="section-title">
+        II. Загальні відомості про кандидата на посаду, що вразлива до корупційних ризиків:
+    </h5>
+
+    {% set passport = c.passport if c.passport is defined and c.passport else {} %}
+
+    <ol class="small-text">
+        <li>
+            <strong>ПІБ:</strong>
+            {{ c.fullName }}
+        </li>
+        <!--
+        <li>
+            <strong>Громадянство:</strong>
+            ________________________________________________
+            {# окремого поля немає — можна додати в модель, якщо буде потрібно #}
+        </li> 
+        -->
+        <li>
+            <strong>Паспортні дані, ідентифікаційний код, дата народження:</strong><br>
+        
+            Тип документа:
+            {% if passport.docType is defined %}
+                {% if passport.docType == 'book' %}
+                    Паспорт-книжечка
+                {% elif passport.docType == 'idcard' %}
+                    ID-картка
+                {% else %}
+                    {{ passport.docType }}
+                {% endif %}
+            {% else %}
+                ______________________
+            {% endif %}<br>
+        
+            {% if passport.docType == 'book' %}
+                Серія:
+                {{ passport.passportSeries if passport.passportSeries else '___' }},
+                номер:
+                {{ passport.passportNumber if passport.passportNumber else '______' }}
+            {% elif passport.docType == 'idcard' %}
+                Номер:
+                {{ passport.passportNumber if passport.passportNumber else '_________' }}
+            {% else %}
+                Серія: ___, номер: ______
+            {% endif %}
+            <br>
+        
+            РНОКПП: {{ c.rnokpp }}<br>
+
+            Дата народження:
+            {% if c.birthDate %}
+                {{ c.birthDate.strftime('%d.%m.%Y') }}
+            {% else %}
+                ____________________
+            {% endif %}
+
+        </li>
+        
+        <li>
+            <strong>Зареєстрована та фактична адреса проживання:</strong><br><br>
+        
+            <strong>Зареєстрована адреса:</strong><br>
+            {% if c.registeredAddress %}
+                {{ c.registeredAddress }}
+            {% else %}  
+                _______________________________
+            {% endif %}
+        
+            <br><br>
+        
+            <strong>Фактична адреса:</strong><br>
+            {% if c.actualAddress %}
+                {{ c.actualAddress }}
+            {% else %}
+                _______________________________
+            {% endif %}
+        </li>
+        
+        <li>
+            <strong>Наявність ФОП та відповідні КВЕДи:</strong><br>
+            {{ c.fopInfo if c.fopInfo is defined else '___________________________' }}
+        </li>
+        <li>
+            <strong>Участь у юридичних особах / наявність статусу кінцевого бенефіціарного власника юридичної особи:</strong><br>
+            {{ c.beneficiaryInfo if c.beneficiaryInfo is defined else '___________________________' }}
+        </li>
+        <li>
+            <strong>Номер телефону та електронна пошта:</strong><br>
+            Тел.: {{ c.phone }}<br>
+            Email: {{ c.email }}
+        </li>
+    </ol>
+
+    <!-- III. Перевірка кандидата (таблиця факторів) -->
+    <h5 class="section-title">
+        III. Перевірка кандидата на посаду, що вразлива до корупційних ризиків, на наявність корупційних ризиків
+    </h5>
+
+    {% set findings = c.get('risk_findings') or {} %}
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-risk">
+            <thead class="text-center align-middle">
+            <tr style="background-color:#ffc000;">
+                <th style="width: 5%;">№</th>
+                <th style="width: 60%;">Фактори корупційних ризиків</th>
+                <th style="width: 15%;">Виявлено /<br>не виявлено</th>
+                <th style="width: 20%;">Коментарі</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% set row = findings.get(1) %}
+            <tr>
+                <td class="text-center">1</td>
+                <td>
+                    Притягнення кандидата до відповідальності за кримінальне правопорушення
+                    проти власності, кримінальне правопорушення у сфері господарської
+                    діяльності та/або кримінальне правопорушення у сфері службової діяльності
+                    та професійної діяльності, пов’язаної з наданням публічних послуг,
+                    якщо така судимість не погашена або не знята в установленому законом порядку.
+                </td>
+                <td class="text-center">
+                    {% if row and row.detected %}
+                        <span class="badge text-bg-danger">Виявлено</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Не виявлено</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.comment or '—' }}</td>
+            </tr>
+            {% set row = findings.get(2) %}
+            <tr>
+                <td class="text-center">2</td>
+                <td>
+                    Позбавлення кандидата права обіймати певні посади або займатися певною
+                    діяльністю, якщо така заборона поширюється на посаду чи діяльність,
+                    на яку претендує кандидат.
+                </td>
+                <td class="text-center">
+                    {% if row and row.detected %}
+                        <span class="badge text-bg-danger">Виявлено</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Не виявлено</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.comment or '—' }}</td>
+            </tr>
+            {% set row = findings.get(3) %}
+            <tr>
+                <td class="text-center">3</td>
+                <td>
+                    Кандидат був звільнений з посади у державних органах, органах влади
+                    Автономної Республіки Крим, органах місцевого самоврядування за порушення
+                    присяги або у зв’язку з вчиненням корупційного правопорушення чи
+                    правопорушення, пов’язаного з корупцією.
+                </td>
+                <td class="text-center">
+                    {% if row and row.detected %}
+                        <span class="badge text-bg-danger">Виявлено</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Не виявлено</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.comment or '—' }}</td>
+            </tr>
+            {% set row = findings.get(4) %}
+            <tr>
+                <td class="text-center">4</td>
+                <td>
+                    Кандидат має негативну ділову репутацію у фахових засобах масової
+                    інформації.
+                </td>
+                <td class="text-center">
+                    {% if row and row.detected %}
+                        <span class="badge text-bg-danger">Виявлено</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Не виявлено</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.comment or '—' }}</td>
+            </tr>
+            {% set row = findings.get(5) %}
+            <tr>
+                <td class="text-center">5</td>
+                <td>
+                    Кандидат, інша фізична особа, що належить до числа близьких осіб
+                    кандидата, є керівником або посадовою особою, учасником / кінцевим
+                    бенефіціарним власником компаній або організацій, що здійснюють
+                    діяльність у тій же сфері, що і Компанія, або є керівником чи посадовою
+                    особою, учасником / кінцевим бенефіціарним власником контрагента
+                    Компанії чи безпосередньо надає послуги Компанії.
+                </td>
+                <td class="text-center">
+                    {% if row and row.detected %}
+                        <span class="badge text-bg-danger">Виявлено</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Не виявлено</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.comment or '—' }}</td>
+            </tr>
+            {% set row = findings.get(6) %}
+            <tr>
+                <td class="text-center">6</td>
+                <td>
+                    Кандидат на посаду у Компанії (при наймі за сумісництвом) є особою,
+                    зазначеною у п. 1 ч. 1 ст. 3 Закону України «Про запобігання корупції».
+                </td>
+                <td class="text-center">
+                    {% if row and row.detected %}
+                        <span class="badge text-bg-danger">Виявлено</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Не виявлено</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.comment or '—' }}</td>
+            </tr>
+            {% set row = findings.get(7) %}
+            <tr>
+                <td class="text-center">7</td>
+                <td>
+                    Кандидат на посаду мав статус особи, уповноваженої на виконання функцій
+                    держави або місцевого самоврядування, відповідно до переліку у п. 1 ч. 1
+                    ст. 3 Закону та звільнився або іншим чином припинив діяльність, пов’язану
+                    з виконанням функцій держави або місцевого самоврядування, менше ніж за
+                    один рік до моменту його потенційного найму до Компанії та протягом року
+                    до дня припинення виконання функцій держави або місцевого
+                    самоврядування здійснював повноваження з контролю, нагляду або підготовки
+                    чи прийняття відповідних рішень щодо діяльності Компанії.
+                </td>
+                <td class="text-center">
+                    {% if row and row.detected %}
+                        <span class="badge text-bg-danger">Виявлено</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Не виявлено</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.comment or '—' }}</td>
+            </tr>
+            {% set row = findings.get(8) %}
+            <tr>
+                <td class="text-center">8</td>
+                <td>
+                    Інші обставини, що можуть свідчити про підвищені корупційні ризики
+                    щодо кандидата.
+                </td>
+                <td class="text-center">
+                    {% if row and row.detected %}
+                        <span class="badge text-bg-danger">Виявлено</span>
+                    {% else %}
+                        <span class="badge text-bg-secondary">Не виявлено</span>
+                    {% endif %}
+                </td>
+                <td>{{ row.comment or '—' }}</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Загальний висновок -->
+    <div class="yellow-header">
+        IV. Загальний висновок:
+    </div>
+    <p class="small-text" style="min-height: 60px;">
+        {% if c.risk_level %}
+            Рівень ризику: 
+            {% if c.risk_level == 'low' %}низький{% elif c.risk_level == 'medium' %}середній{% else %}високий{% endif %}.
+            {% if c.final_score is not none %}
+                (інтегральний бал: {{ '%.2f'|format(c.final_score) }}).
+            {% endif %}
+        {% else %}
+            [Рівень ризику; рекомендації до заходів мінімізації (за потреби)]
+        {% endif %}
+        {% if c.print_general_comment %}
+            <br>{{ c.print_general_comment }}
+        {% endif %}
+    </p>
+
+    <!-- Підписи -->
+    <div class="row mt-4 small-text">
+        <div class="col-6">
+            Уповноважений(а): ___________________________<br>
+            (ПІБ) ______________________________________
+        </div>
+        <div class="col-6 text-end">
+            Підпис: ________________  «___» ____________ 20__ р.
+        </div>
+    </div>
+
+</div>
+
+</body>
+</html>

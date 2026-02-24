@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title or "Адмін-панель кандидатів" }}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}">
+
+
+</head>
+
+<body>
+
+    <div class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="page-title mb-0">Список кандидатів</h1>
+            <span class="text-muted">Всього: {{ candidates|length }}</span>
+            <button id="compareModeBtn" type="button" class="btn btn-primary">
+                Порівняти 
+            </button>        
+        </div>
+
+        <!-- Фільтри -->
+        <div class="row g-2 mb-3">
+            <!-- Пошук -->
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text">Пошук</span>
+                    <input type="text" id="searchInput" class="form-control" placeholder="Введіть ПІБ ...">
+                </div>
+            </div>
+
+            <!-- Статус -->
+            <div class="col-md-3">
+                <div class="input-group">
+                    <span class="input-group-text">Статус</span>
+                    <select id="statusFilter" class="form-select">
+                        <option value="">Усі</option>
+                        <option value="new">Новий</option>
+                        <option value="in_review">На розгляді</option>
+                        <option value="pending">Очікує рішення</option>
+                        <option value="approved">Затверджений</option>
+                        <option value="denied">Відхилений</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Фільтр за рівнем ризику -->
+            <div class="col-md-3">
+                <div class="input-group">
+                    <span class="input-group-text">Ризик</span>
+                    <select id="riskFilter" class="form-select">
+                        <option value="">Усі</option>
+                        <option value="low">Низький</option>
+                        <option value="medium">Середній</option>
+                        <option value="high">Високий</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Таблиця кандидатів -->
+        <div class="table-responsive shadow-sm bg-white rounded">
+                <table class="table table-hover mb-0" id="candidatesTable">
+                    <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>ПІБ</th>
+                        <th>Посада, на зайняття якої претендує кандидат</th>
+                        <th>Ризик</th>
+                        <th>Авто-рішення</th>
+                        <th>Статус</th>
+                        <th>Дата подачі</th>
+                        <th>Дії</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for c in candidates %}
+                        {% set mongo_id     = c.get('_id') %}
+                        {% set candidate_id = c.get('candidate_id') or mongo_id %}
+                        {% set risk_level   = c.get('risk_level', '') %}
+                        {% set status       = c.get('status', '') %}
+                        {% set auto_decision= c.get('auto_decision', '') %}
+                        {% set created_at   = c.get('createdAt') %}
+                        {% set passport     = c.get('passport', {}) %}
+                        {% set doc_type     = passport.get('docType', '') %}
+                        {% set edu_list     = c.get('education') or [] %}
+                        {% set clarity      = c.get('clarity_data') %}
+                        {% set ycs          = c.get('youscore_data') or c.get('youcontrol_data') %}
+                        {% set osint        = c.get('osint_data') or {} %}
+                        {% set auto_key     = (auto_decision or '')|lower %}
+                        {% set auto_key_clean = auto_key.replace(' ', '') %}
+                
+                        <!-- ОСНОВНИЙ РЯДОК -->
+                        <tr class="align-middle candidate-row"
+                            data-candidate-id="{{ candidate_id }}"
+                            data-status="{{ status }}"
+                            data-risk="{{ risk_level }}"
+                            data-find-id="{{ mongo_id }}"
+                            data-details-id="details-{{ mongo_id }}">
+                
+                            <!-- 1-ша колонка: номер + чекбокс -->
+                            <td class="candidate-select-cell">
+                                <span class="row-index">{{ loop.index }}</span>
+                                <input type="checkbox"
+                                       class="form-check-input compare-checkbox d-none">
+                            </td>
+
+                            <td>{{ c.get('fullName', '—') }}</td>
+
+                            <td>{{ c.get('position', '—') }}</td>
+
+                            <td>
+                                {% if risk_level == 'low' %}
+                                    <span class="badge text-bg-success">Низький</span>
+                                {% elif risk_level == 'medium' %}
+                                    <span class="badge text-bg-warning text-dark">Середній</span>
+                                {% elif risk_level == 'high' %}
+                                    <span class="badge text-bg-danger">Високий</span>
+                                {% else %}
+                                    <span class="badge text-bg-secondary">—</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if auto_key in ['recommended', 'рекомендований'] %}
+                                    <span class="badge text-bg-success">Рекомендувати</span>
+                                {% elif auto_key in ['need_more_data'] or auto_key_clean in ['потребуєдодатковоговивчення'] %}
+                                    <span class="badge text-bg-warning text-dark">Потрібні додаткові дані</span>
+                                {% elif auto_key in ['not_recommended'] or auto_key_clean in ['нерекомендований','нерекомендовано'] %}
+                                    <span class="badge text-bg-danger">Не рекомендувати</span>
+                                {% elif 'потребує' in auto_key %}
+                                    <span class="badge text-bg-warning text-dark">Потрібні додаткові дані</span>
+                                {% elif 'рекоменд' in auto_key and 'не ' not in auto_key %}
+                                    <span class="badge text-bg-success">Рекомендувати</span>
+                                {% elif 'не рекоменд' in auto_key %}
+                                    <span class="badge text-bg-danger">Не рекомендувати</span>
+                                {% else %}
+                                    <span class="badge text-bg-secondary">—</span>
+                                {% endif %}
+                            </td>
+
+                            <td class="status-cell" data-field="status-badge">
+                                {% if status == 'new' %}
+                                    <span class="badge text-bg-secondary">Новий</span>
+                                {% elif status == 'in_review' %}
+                                    <span class="badge text-bg-warning text-dark">На розгляді</span>
+                                {% elif status == 'pending' %}
+                                    <span class="badge text-bg-info text-dark">Очікує рішення</span>
+                                {% elif status == 'approved' %}
+                                    <span class="badge text-bg-success">Затверджений</span>
+                                {% elif status == 'denied' %}
+                                    <span class="badge text-bg-danger">Відхилений</span>
+                                {% else %}
+                                    <span class="badge text-bg-secondary">Очікує</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if created_at %}
+                                    {{ created_at }}
+                                {% else %}
+                                    –
+                                {% endif %}
+                            </td>
+
+                            <td class="text-nowrap">
+                                <button class="btn btn-sm btn-outline-primary"
+                                        type="button"
+                                        data-role="review-btn"
+                                        data-bs-toggle="collapse"
+                                        data-bs-target="#details-{{ mongo_id }}"
+                                        aria-expanded="false"
+                                        aria-controls="details-{{ mongo_id }}">
+                                    {% if status == 'new' %}
+                                        Розглянути
+                                    {% else %}
+                                        Деталі
+                                    {% endif %}
+                                </button>
+                            </td>
+                        </tr>
+                            
+                        <!-- ОКРЕМИЙ РЯДОК З ДЕТАЛЯМИ -->
+                        <tr class="collapse details-row" id="details-{{ mongo_id }}" data-bs-parent="#candidatesTable"
+                            data-find-id="{{ mongo_id }}">
+                            <td colspan="8">
+                                    <div class="p-3 bg-light border rounded">
+                
+                                <!-- Верхній бар: заголовок + друк -->
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <h5 class="mb-0 section-title">Картка кандидата</h5>
+                
+                                    <a href="/admin/candidate/{{ mongo_id }}"
+                                       class="btn btn-sm btn-outline-secondary"
+                                       target="_blank">
+                                        Друкувати
+                                    </a>
+                                </div>
+                
+                                <div class="row g-3">
+                                    <!-- Ліва колонка: паспорт + соц -->
+                                    <div class="col-md-4">
+                                        <h5 class="section-title mb-2">Паспортні дані</h5>
+                                        <ul class="list-group list-group-flush small">
+                                            <li class="list-group-item px-0">
+                                                <strong>Тип:</strong>
+                                                {% if doc_type == 'book' %}
+                                                    Паспорт-книжечка
+                                                {% elif doc_type == 'idcard' %}
+                                                    ID-картка
+                                                {% else %}
+                                                    Невідомо
+                                                {% endif %}
+                                            </li>
+                                            <li class="list-group-item px-0">
+                                                <strong>Серія:</strong>
+                                                {{ passport.get('passportSeries') or '—' }}
+                                            </li>
+                                            <li class="list-group-item px-0">
+                                                <strong>Номер:</strong>
+                                                {{ passport.get('passportNumber') or '—' }}
+                                            </li>
+                                            <li class="list-group-item px-0">
+                                                <strong>Соц. мережі / профіль:</strong><br>
+                                                {{ c.get('social') or 'Не вказано' }}
+                                            </li>
+                                            <li class="list-group-item px-0">
+                                                <strong>OSINT перевірка соцмереж:</strong><br>
+                                                {% if osint.get('status') == 'ok' %}
+                                                    {% set items = osint.get('results') or [] %}
+                                                    {% if items %}
+                                                        <ul class="small mb-0">
+                                                            {% for item in items %}
+                                                                <li>
+                                                                    {{ item.get('platform') or item.get('host') or item.get('input') }}
+                                                                    —
+                                                                    {% if item.get('status') == 'exists_or_public' %}
+                                                                        існує
+                                                                    {% elif item.get('status') == 'not_found' %}
+                                                                        не знайдено
+                                                                    {% elif item.get('status') == 'platform_unknown' %}
+                                                                        платформа не вказана
+                                                                    {% elif item.get('status') == 'unsupported_domain' %}
+                                                                        домен не підтримується
+                                                                    {% else %}
+                                                                        невідомо
+                                                                    {% endif %}
+                                                                </li>
+                                                            {% endfor %}
+                                                        </ul>
+                                                    {% else %}
+                                                        <span class="text-muted">Немає результатів.</span>
+                                                    {% endif %}
+                                                {% elif osint.get('status') in ['no_social_provided', 'no_urls_detected'] %}
+                                                    <span class="text-muted">Посилання не надані або не розпізнані.</span>
+                                                {% else %}
+                                                    <span class="text-muted">OSINT недоступний.</span>
+                                                {% endif %}
+                                            </li>
+                                        </ul>
+                
+                                        <!-- Рішення -->
+                                        <h5 class="section-title mt-3 mb-2">Рішення</h5>
+
+                                        {% set decision_text = c.get('auto_decision_text') %}
+                                        {% set reasons = c.get('auto_reasons') or [] %}
+                                        
+                                        {% if decision_text %}
+                                            <p class="small mb-1">
+                                                {{ decision_text }}
+                                                {% if reasons %}
+                                                    <br>
+                                                    <span class="text-muted">
+                                                        Причини: {{ reasons | join('; ') }}
+                                                    </span>
+                                                {% endif %}
+                                            </p>
+                                        {% else %}
+                                            <p class="small mb-1 text-muted">
+                                                Рішення ще не сформоване.
+                                            </p>
+                                        {% endif %}
+                                        
+                
+                                        <!-- Рекомендації -->
+                                        <h5 class="section-title mt-3 mb-2">Рекомендації</h5>
+                                        {% if c.get('auto_recommendations') %}
+                                            <ul class="small mb-1">
+                                                {% for rec in c.get('auto_recommendations') %}
+                                                    <li>{{ rec }}</li>
+                                                {% endfor %}
+                                            </ul>
+                                        {% else %}
+                                            <p class="small mb-1 text-muted">
+                                                Рекомендації відсутні.
+                                            </p>
+                                        {% endif %}
+
+                                        <!-- AI резюме -->
+                                        <div class="ai-summary mt-3">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <h5 class="section-title mb-2">AI-опис кандидата</h5>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-dark"
+                                                        data-role="ai-summary-btn">
+                                                    Згенерувати
+                                                </button>
+                                            </div>
+                                            <div class="small text-muted mb-1" data-role="ai-summary-status">
+                                                Короткий опис на основі Clarity/YouControl.
+                                            </div>
+                                            <div class="small ai-summary-output" data-role="ai-summary-output">
+                                                {% if c.get('ai_summary') %}
+                                                    {{ c.get('ai_summary') }}
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                
+
+                                    <!-- Права колонка: анкетні дані + освіта + Clarity/YCS -->
+                                    <div class="col-md-8">
+                                        <h5 class="section-title mb-2">Анкетні дані</h5>
+                                        <div class="row small">
+                                            <div class="col-md-6 mb-2">
+                                                <strong>Телефон:</strong><br>
+                                                {{ c.get('phone') or 'Не вказано' }}
+                                            </div>
+                                            <div class="col-md-6 mb-2">
+                                                <strong>Email:</strong><br>
+                                                {{ c.get('email') or 'Не вказано' }}
+                                            </div>
+                                            <div class="col-md-6 mb-2">
+                                                <strong>Маєте Ви або Ваші близькі зареєстрований ФОП:</strong><br>
+                                                {{ c.get('fopInfo') or '' }}
+                                            </div>
+                                            <div class="col-md-6 mb-2">
+                                                <strong>Є Ви або близькі КБВ / учасником юр. особи</strong><br>
+                                                {{ c.get('beneficiaryInfo') or '' }}
+                                            </div>
+                                            <div class="col-md-6 mb-2">
+                                                <strong>Обіймані посади, визначені Антикорупційним законом</strong><br>
+                                                {{ c.get('antiCorruption') or '' }}
+                                            </div>
+                                            <div class="col-md-6 mb-2">
+                                                <strong>Притягнення до корупційної відповідальності:</strong><br>
+                                                {{ c.get('corruptionCases') or '' }}
+                                            </div>
+                                            <div class="col-md-6 mb-2">
+                                                <strong>Притягнення до кримінальної відповідальності:</strong><br>
+                                                {{ c.get('criminalInfo') or '' }}
+                                            </div>
+                                            <div class="col-md-6 mb-2">
+                                                <strong>Контакти з попередніх місць роботи:</strong><br>
+                                                {{ c.get('references') or '' }}
+                                            </div>
+                                        </div>
+
+                                        <h5 class="section-title mt-3 mb-2">Освіта</h5>
+                                        {% if edu_list|length > 0 %}
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-education">
+                                                <thead class="table-dark">
+                                                    <tr>
+                                                        <th>#</th>
+                                                        <th>Серія</th>
+                                                        <th>Номер</th>
+                                                        <th>Код спец.</th>
+                                                        <th>Назва спец.</th>
+                                                        <th>Дата видачі</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for edu in edu_list %}
+                                                    <tr>
+                                                        <td>{{ loop.index }}</td>
+                                                        <td>{{ edu.series or '—' }}</td>
+                                                        <td>{{ edu.number or '—' }}</td>
+                                                        <td>{{ edu.specialty_code or '—' }}</td>
+                                                        <td>{{ edu.specialty_name or '—' }}</td>
+                                                        <td>{{ edu.date_issued or '—' }}</td>
+                                                    </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        {% else %}
+                                        <p class="text-muted small mb-0">Дані про освіту відсутні.</p>
+                                        {% endif %}
+
+                                        <!-- CLARITY -->
+                                        <h5 class="section-title mt-3 mb-2">Clarity Project</h5>
+                                        {% if clarity %}
+                                        {% if clarity.get('error') %}
+                                        <div class="alert alert-warning small mb-2">
+                                            <strong>Помилка Clarity:</strong>
+                                            {{ clarity.get('message') or clarity.get('error') }}
+                                        </div>
+                                        {% else %}
+                                        {% set rs = clarity.get('risk_summary') %}
+                                        {% if rs is mapping and rs.get('ok') %}
+                                        {% set ps = clarity.get('persons_search') or {} %}
+                                        {% set persons = ps.get('list') or [] %}
+                                        {% set dec = rs.get('declarations') or {} %}
+                                        {% set corr = rs.get('corruption') or {} %}
+                                        {% set fg = rs.get('fg_debtor') or {} %}
+                                        {% set erb = rs.get('executive_proceedings') or {} %}
+                                        {% set wanted = rs.get('wanted') or {} %}
+                                        {% set dep = rs.get('deputy_helper') or {} %}
+                                        {% set br = rs.get('business_roles') or {} %}
+                                        {% set work = rs.get('work_places') or {} %}
+                                        {% set edr = clarity.get('edr_info') or {} %}
+                                        {% set tax = clarity.get('tax_info') or {} %}
+
+                                        <p class="small mb-2">
+                                            <strong>Обрана особа:</strong>
+                                            {{ clarity.get('person_name') or '—' }}<br>
+                                            <strong>Кількість збігів:</strong>
+                                            {{ clarity.get('persons_count', persons|length) }}
+                                        </p>
+
+                                        <!-- Основні блоки Clarity у два ряди -->
+                                        <div class="row small mb-2">
+                                            <div class="col-md-4 mb-2">
+                                                <h6 class="mb-1">Корупційні вироки</h6>
+                                                {% if corr.get('has_corruption') %}
+                                                <span class="badge text-bg-danger">
+                                                    Є ({{ corr.get('found_count', 0) }})
+                                                </span>
+                                                {% else %}
+                                                <span class="badge text-bg-success">Не знайдено</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <div class="col-md-4 mb-2">
+                                                <h6 class="mb-1">Боржник ФГВФО</h6>
+                                                {% if fg.get('is_debtor') %}
+                                                <span class="badge text-bg-danger">Боржник</span>
+                                                {% else %}
+                                                <span class="badge text-bg-success">Боргів не виявлено</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <div class="col-md-4 mb-2">
+                                                <h6 class="mb-1">Виконавчі провадження</h6>
+                                                {% if erb.get('total') %}
+                                                <span class="badge text-bg-warning text-dark">
+                                                    Всього {{ erb.get('total') }},
+                                                    актуальних {{ erb.get('active') }}
+                                                </span>
+                                                {% else %}
+                                                <span class="badge text-bg-success">Не знайдено</span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+
+                                        <div class="row small mb-2">
+                                            <div class="col-md-4 mb-2">
+                                                <h6 class="mb-1">Розшук / зниклі</h6>
+                                                {% if wanted.get('total') %}
+                                                <span class="badge text-bg-warning text-dark">
+                                                    Записів {{ wanted.get('total') }},
+                                                    актуальних {{ wanted.get('active') }}
+                                                </span>
+                                                {% else %}
+                                                <span class="badge text-bg-success">Не в розшуку</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <div class="col-md-4 mb-2">
+                                                <h6 class="mb-1">Помічник депутата</h6>
+                                                {% if dep.get('is_helper') %}
+                                                <span class="badge text-bg-info text-dark">Так</span>
+                                                {% else %}
+                                                <span class="badge text-bg-success">Не виявлено</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <div class="col-md-4 mb-2">
+                                                <h6 class="mb-1">Бізнес-ролі в ЄДР</h6>
+                                                <span class="small">
+                                                    Всього ролей: {{ br.get('total_roles', 0) }}<br>
+                                                    Засновник: {{ br.get('founder_count', 0) }},
+                                                    директор: {{ br.get('director_count', 0) }},
+                                                    підписант: {{ br.get('signer_count', 0) }}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {% if work.get('last_work_places') %}
+                                        <h6 class="mb-1 mt-1">Місця роботи (ЄДР)</h6>
+                                        <ul class="small mb-2">
+                                            {% for w in work.get('last_work_places') %}
+                                            <li>{{ w }}</li>
+                                            {% endfor %}
+                                        </ul>
+                                        {% endif %}
+
+                                        {% if dec.get('latest') %}
+                                        <h6 class="mb-1 mt-1">Останні декларації НАЗК</h6>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-education mb-2">
+                                                <thead class="table-dark">
+                                                    <tr>
+                                                        <th>Рік</th>
+                                                        <th>Посада</th>
+                                                        <th>Орган</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% for d in dec.get('latest') %}
+                                                    <tr>
+                                                        <td>{{ d.get('year') }}</td>
+                                                        <td>{{ d.get('work_post') }}</td>
+                                                        <td>{{ d.get('work_place') }}</td>
+                                                    </tr>
+                                                    {% endfor %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        {% endif %}
+
+                                        {% if edr %}
+                                        <h6 class="mb-1 mt-1">ЄДР (edr.info)</h6>
+                                        <p class="small mb-1">
+                                            Код: {{ edr.get('edr') or edr.get('code') or '—' }}<br>
+                                            Назва: {{ edr.get('name') or '—' }}<br>
+                                            Адреса: {{ edr.get('address') or '—' }}
+                                        </p>
+                                        {% endif %}
+
+                                        {% if tax %}
+                                        <p class="small text-muted mb-1 mt-1">
+                                            <strong>Податковий статус (tax.info):</strong>
+                                            HTTP {{ tax.get('status_code') }}
+                                        </p>
+                                        {% endif %}
+                                        {% endif %}
+                                        {% endif %}
+                                        {% else %}
+                                        <p class="text-muted small mb-1">
+                                            Дані з Clarity ще не отримано.
+                                        </p>
+                                        {% endif %}
+
+                                        <!-- YOUSCORE / YOUCONTROL -->
+                                        <h5 class="section-title mt-3 mb-2">YouScore / YouControl</h5>
+
+                                        {# ycs – це те, що ти зберіг у полі youscore_data #}
+                                        {% set ys = ycs %}
+
+                                        {% if ys %}
+                                        {# our structure: full_name, rnokpp, ipn_check {raw, overview}, pib_check {raw,
+                                        overview} #}
+                                        {% set ipn_check = ys.get('ipn_check') or {} %}
+                                        {% set pib_check = ys.get('pib_check') or {} %}
+
+                                        {% set ipn_ov = ipn_check.get('overview') or {} %}
+                                        {% set pib_ov = pib_check.get('overview') or {} %}
+                                        {% set blocks = pib_ov.get('blocks') or {} %}
+
+                                        <p class="mb-1 small">
+                                            <strong>ПІБ запиту:</strong>
+                                            {{ pib_ov.get('full_name') or ys.get('full_name') or c.get('fullName') or
+                                            '—' }}
+                                        </p>
+                                        <p class="mb-3 small">
+                                            <strong>ІПН / РНОКПП:</strong>
+                                            {{ ys.get('rnokpp') or c.get('rnokpp') or '—' }}
+                                        </p>
+
+                                        <div class="row text-center mb-3 small">
+
+                                            <!-- ФОП за ІПН -->
+                                            <div class="col-6 col-md-4 mb-3">
+                                                <div>ФОП</div>
+                                                {% if ipn_ov %}
+                                                {% if not ipn_ov.get('found') %}
+                                                <span class="badge bg-secondary">
+                                                    {{ ipn_ov.get('label') or "Даних не знайдено" }}
+                                                </span>
+                                                {% else %}
+                                                <span class="badge bg-success">
+                                                    {{ ipn_ov.get('label') or "Суб’єкта знайдено" }}
+                                                </span>
+                                                {% endif %}
+                                                {% else %}
+                                                <span class="badge bg-secondary">Не перевірялося</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <!-- Реєстр корупціонерів -->
+                                            <div class="col-6 col-md-4 mb-3">
+                                                <div>Реєстр корупціонерів</div>
+                                                {% set b = blocks.get('corruption_verdicts') or {} %}
+                                                <span
+                                                    class="badge {{ 'bg-danger' if b.get('found') else 'bg-success' }}">
+                                                    {{ 'Є записи' if b.get('found') else 'Не знайдено' }}
+                                                </span>
+                                            </div>
+
+                                            <!-- Боржник ФГВФО -->
+                                            <div class="col-6 col-md-4 mb-3">
+                                                <div>Боржник ФГВФО</div>
+                                                {% set b = blocks.get('fgvfo_debtor') or {} %}
+                                                {% if b.get('found') %}
+                                                <span class="badge bg-warning text-dark">
+                                                    Є згадки у реєстрі
+                                                </span>
+                                                {% else %}
+                                                <span class="badge bg-success">Боргів не виявлено</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <!-- Списки СБУ -->
+                                            <div class="col-6 col-md-4 mb-3">
+                                                <div>Списки СБУ (розшук / зрадники)</div>
+                                                {% set b = blocks.get('ssu_lists') or {} %}
+                                                {% if b.get('found') %}
+                                                <span class="badge bg-warning text-dark">
+                                                    Є записи в реєстрах
+                                                </span>
+                                                {% else %}
+                                                <span class="badge bg-success">Не в розшуку</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <!-- Судові справи -->
+                                            <div class="col-6 col-md-4 mb-3">
+                                                <div>Судові справи (до розгляду)</div>
+                                                {% set b = blocks.get('court_cases') or {} %}
+                                                {% if b.get('found') %}
+                                                <span class="badge bg-warning text-dark">
+                                                    Є відкриті справи
+                                                </span>
+                                                {% else %}
+                                                <span class="badge bg-success">Справи не знайдено</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <!-- Унікальність ПІБ -->
+                                            <div class="col-6 col-md-4 mb-3">
+                                                <div>Унікальність ПІБ</div>
+                                                {% set nu = pib_ov.get('name_uniqueness') or {} %}
+                                                {% set sc = nu.get('status_code') %}
+                                                {% if sc in [1, 2] %}
+                                                {% set cls = 'bg-success' %}
+                                                {% elif sc == 3 %}
+                                                {% set cls = 'bg-warning text-dark' %}
+                                                {% else %}
+                                                {% set cls = 'bg-danger' %}
+                                                {% endif %}
+                                                <span class="badge {{ cls }}">
+                                                    {{ nu.get('label') or 'Невідомо' }}
+                                                    {% if sc %} ({{ sc }}){% endif %}
+                                                </span>
+                                            </div>
+
+                                        </div>
+                                        <!--
+                                        {# Деталі перевірки за ІПН #}
+                                        {% if ipn_check and ipn_check.get('raw') %}
+                                        {% set r = ipn_check.get('raw') %}
+                                        <details class="mb-2">
+                                            <summary class="fw-semibold small">Деталі перевірки за ІПН</summary>
+                                            <div class="small mt-2">
+                                                {% if r.get('http_status') %}
+                                                <div><strong>HTTP статус:</strong> {{ r.get('http_status') }}</div>
+                                                {% endif %}
+                                                {% if r.get('error') %}
+                                                <div><strong>Помилка:</strong> {{ r.get('error') }}</div>
+                                                {% endif %}
+
+                                                {% if r.get('details') %}
+                                                {% set d = r.get('details') %}
+                                                {% if d.get('code') %}
+                                                <div><strong>Код помилки:</strong> {{ d.get('code') }}</div>
+                                                {% endif %}
+                                                {% if d.get('message') %}
+                                                <div><strong>Повідомлення:</strong> {{ d.get('message') }}</div>
+                                                {% endif %}
+                                                {% endif %}
+
+                                                {% if not r.get('error') and not r.get('details') %}
+                                                <div class="text-muted">Додаткових деталей від YouScore не надано.</div>
+                                                {% endif %}
+                                            </div>
+                                        </details>
+                                        {% endif %}
+
+                                        {# Деталі перевірки за ПІБ #}
+                                        {% if pib_check and pib_check.get('raw') %}
+                                        {% set pr = pib_check.get('raw') %}
+                                        <details class="mb-2">
+                                            <summary class="fw-semibold small">Деталі перевірки за ПІБ</summary>
+                                            <div class="small mt-2">
+
+                                                {# 1) Унікальність ПІБ #}
+                                                {% set nu = pr.get('nameUniqueness') or {} %}
+                                                {% if nu %}
+                                                <div class="mb-2">
+                                                    <strong>Унікальність ПІБ</strong><br>
+                                                    {% if nu.get('namesakeCoincidenceStatus') is not none %}
+                                                    Статус збігу: {{ nu.get('namesakeCoincidenceStatus') }},
+                                                    {% endif %}
+                                                    {% if nu.get('value') is not none %}
+                                                    коефіцієнт: {{ '%.2f'|format(nu.get('value')) }}<br>
+                                                    {% endif %}
+
+                                                    {% if nu.get('regionStats') %}
+                                                    <span class="text-muted">Регіони, де найчастіше зустрічається
+                                                        ПІБ:</span>
+                                                    <ul class="mb-1">
+                                                        {% for rs in nu.get('regionStats') %}
+                                                        <li>
+                                                            {{ rs.get('region') }} — {{ '%.2f'|format(rs.get('value',
+                                                            0)) }}
+                                                        </li>
+                                                        {% endfor %}
+                                                    </ul>
+                                                    {% endif %}
+
+                                                    {% if nu.get('registryUpdateTime') %}
+                                                    <span class="text-muted">
+                                                        Оновлення реєстру: {{ nu.get('registryUpdateTime') }}
+                                                    </span>
+                                                    {% endif %}
+                                                </div>
+                                                {% endif %}
+
+                                                {# 2) Реєстр корупціонерів #}
+                                                {% set cp = pr.get('corruptedPersons') or {} %}
+                                                <div class="mb-1">
+                                                    <strong>Реєстр корупціонерів:</strong>
+                                                    {% if cp.get('status') %}
+                                                    {{ cp.get('status') }}
+                                                    {% elif cp.get('data') is iterable %}
+                                                    {% set cnt = cp.get('data')|length %}
+                                                    {% if cnt > 0 %}
+                                                    знайдено {{ cnt }} запис(ів)
+                                                    {% else %}
+                                                    записів не знайдено
+                                                    {% endif %}
+                                                    {% else %}
+                                                    записів не знайдено
+                                                    {% endif %}
+                                                </div>
+
+                                                {# 3) Боржники ФГВФО #}
+                                                {% set fg = pr.get('fgvfoDebtors') or {} %}
+                                                {% set fg_data = fg.get('data') or [] %}
+                                                <div class="mb-1">
+                                                    <strong>Боржники ФГВФО:</strong>
+                                                    {% if fg_data|length > 0 %}
+                                                    знайдено {{ fg_data|length }} запис(ів)
+                                                    {% else %}
+                                                    записів не знайдено
+                                                    {% endif %}
+                                                    {% if fg.get('registryUpdateTime') %}
+                                                    <span class="text-muted">
+                                                        (оновлення: {{ fg.get('registryUpdateTime') }})
+                                                    </span>
+                                                    {% endif %}
+                                                </div>
+
+                                                {# 4) Списки СБУ #}
+                                                {% set ssu = pr.get('ssuLists') or {} %}
+                                                {% set wanted = ssu.get('wantedData') or [] %}
+                                                {% set traitors = ssu.get('traitorsData') or [] %}
+                                                <div class="mb-1">
+                                                    <strong>Списки СБУ (розшук / зрадники):</strong>
+                                                    {% if wanted|length == 0 and traitors|length == 0 %}
+                                                    особу не знайдено в реєстрах
+                                                    {% else %}
+                                                    розшук: {{ wanted|length }}, зрадники: {{ traitors|length }}
+                                                    {% endif %}
+                                                    {% if ssu.get('registryUpdateTime') %}
+                                                    <span class="text-muted">
+                                                        (оновлення: {{ ssu.get('registryUpdateTime') }})
+                                                    </span>
+                                                    {% endif %}
+                                                </div>
+
+                                                {# 5) Судові справи #}
+                                                {% set cc = pr.get('courtCases') or {} %}
+                                                {% set cases = cc.get('individualsCourtCasesToBeHeard') or [] %}
+                                                <div class="mb-1">
+                                                    <strong>Судові справи, призначені до розгляду:</strong>
+                                                    {% if cases|length > 0 %}
+                                                    {{ cases|length }} справ(и)
+                                                    {% else %}
+                                                    не знайдено
+                                                    {% endif %}
+                                                    {% if cc.get('individualsCourtCasesToBeHeardRegistryUpdateTime') %}
+                                                    <span class="text-muted">
+                                                        (оновлення: {{
+                                                        cc.get('individualsCourtCasesToBeHeardRegistryUpdateTime') }})
+                                                    </span>
+                                                    {% endif %}
+                                                </div>
+                                                -->
+
+                                            </div>
+                                        </details>
+                                        {% endif %}
+
+                                        {% else %}
+                                        <p class="text-muted small mb-1">
+                                            Дані з YouScore / YouControl відсутні або перевірка не виконувалась.
+                                        </p>
+                                        {% endif %}
+
+                                    </div>
+                                </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    <div class="modal fade" id="compareModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title">Порівняння кандидатів</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"
+                      aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="compareModalBody">
+                <script src="{{ url_for('static', path='js/perevirka.js') }}"></script>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    crossorigin="anonymous"></script>
+    
+    <script src="{{ url_for('static', path='js/admin.js') }}?v=2"></script>
+
+</body>
+
+</html>

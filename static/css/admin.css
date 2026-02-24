@@ -1,0 +1,164 @@
+/* ============================
+   БАЗА СТОРІНКИ
+   ============================ */
+
+   html {
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+}
+
+body {
+    background: #f3f4f6;
+}
+
+.page-title {
+    font-size: 1.4rem;
+    font-weight: 600;
+}
+
+/* Картка з таблицею */
+.table-card {
+    border-radius: 14px;
+    overflow: hidden;               /* щоб кути були рівними і при скролі */
+    background: #ffffff;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+}
+
+/* ============================
+   КОНТЕЙНЕР ДЛЯ СТАБІЛЬНОЇ ШИРИНИ
+   ============================ */
+
+.table-stable-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: visible;            /* НЕ створюємо вертикальний скрол */
+    box-sizing: border-box;
+}
+
+/* Всі таблиці всередині wrapper */
+.table-stable-wrapper table {
+    width: 100%;
+    table-layout: fixed;            /* ширини колонок не "стрибають" */
+}
+
+/* ============================
+   ОСНОВНА ТАБЛИЦЯ КАНДИДАТІВ
+   ============================ */
+
+#candidatesTable {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+/* Шапка таблиці (чорний борд) – один sticky-блок */
+#candidatesTable thead {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background-color: #111827;
+}
+
+#candidatesTable thead th {
+    color: #f9fafb;
+    border-bottom: none;
+    padding: 0.85rem 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+
+    /* >>> Щоб заголовки не з’їжджали на 2-й рядок <<< */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Якщо ДЕЯКІ заголовки мають переноситись – даєш їм class="th-wrap" */
+#candidatesTable th.th-wrap {
+    white-space: normal;
+    line-height: 1.2;
+}
+
+/* Рядки таблиці */
+#candidatesTable tbody tr {
+    transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+/* Зебра для основних рядків */
+#candidatesTable tbody tr:nth-child(even):not(.details-row) {
+    background-color: #f9fafb;
+}
+
+/* Hover тільки по рядках-кандидатах */
+#candidatesTable tbody tr.candidate-row:hover {
+    background-color: #eef2ff;
+}
+
+/* Рядок з деталями (фон відрізняється) */
+#candidatesTable tbody tr.details-row {
+    background-color: #f3f4f6;
+}
+
+/* ============================
+   ТЕКСТ У КОМІРКАХ
+   ============================ */
+
+/* Нерозривний текст у основних рядках (щоб не ламалась структура) */
+#candidatesTable > tbody > tr.candidate-row > td {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* А в деталях – нормальний перенос тексту */
+#candidatesTable > tbody > tr.details-row td {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+/* Внутрішня табличка "Освіта" */
+.table-education th,
+.table-education td {
+    white-space: nowrap;            /* можна змінити на normal, якщо треба перенос */
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ============================
+   БЕЙДЖІ ТА КНОПКИ
+   ============================ */
+
+.badge {
+    border-radius: 999px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.75rem;
+}
+
+/* Кнопка "Деталі / Розглянути" */
+.btn-outline-primary.btn-sm {
+    border-radius: 999px;
+    font-size: 0.78rem;
+    padding: 0.25rem 0.9rem;
+}
+
+/* ============================
+   АНІМАЦІЯ ДЕТАЛЕЙ (collapse)
+   ============================ */
+
+.candidate-details {
+    transition: opacity 0.25s ease;
+}
+
+.candidate-details.collapsing {
+    opacity: 0;
+}
+
+.candidate-details.show {
+    opacity: 1;
+}
+
+/* AI резюме */
+.ai-summary-output {
+    white-space: pre-wrap;
+}
